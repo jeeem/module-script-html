@@ -97,3 +97,39 @@ test("a generic module failure is not enough", () => {
   assert.equal(isModuleScriptHtml("text/html"), false);
   assert.equal(isModuleScriptHtml({ name: "TypeError", message: "x" }), false);
 });
+
+test("a standard Error cause can carry a module MIME rejection", () => {
+  const wrapped = new Error("Failed to load route", { cause: new Error(CHROME_JS) });
+  assert.equal(isModuleScriptHtml(wrapped), true);
+});
+
+test("nested causes work on errors and browser event wrappers", () => {
+  const nested = new Error("outer", {
+    cause: new Error("inner", { cause: FIREFOX }),
+  });
+  assert.equal(isModuleScriptHtml(nested), true);
+  assert.equal(isModuleScriptHtml({ error: nested }), true);
+  assert.equal(isModuleScriptHtml({ reason: nested }), true);
+});
+
+test("circular causes terminate without hiding other matching branches", () => {
+  const self: { cause?: unknown } = {};
+  self.cause = self;
+  assert.equal(isModuleScriptHtml(self), false);
+  const other = { cause: self };
+  self.cause = other;
+  assert.equal(isModuleScriptHtml(other), false);
+  assert.equal(isModuleScriptHtml({ error: self, reason: { cause: SAFARI } }), true);
+});
+
+test("deep cause chains do not require recursive calls", () => {
+  let nested: unknown = CHROME_WASM;
+  for (let index = 0; index < 20_000; index++) nested = { cause: nested };
+  assert.equal(isModuleScriptHtml(nested), true);
+});
+
+test("non-matching causes do not trigger recovery", () => {
+  assert.equal(isModuleScriptHtml(new Error("route", { cause: new Error("network error") })), false);
+  assert.equal(isModuleScriptHtml({ message: "Failed to load module script", cause: "text/html" }), false);
+  assert.equal(isModuleScriptHtml({ cause: CHROME_JS.replace("text/html", "application/javascript") }), false);
+});
