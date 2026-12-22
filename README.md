@@ -39,7 +39,7 @@ One reload only covers a tab one deploy behind.
 - sessionStorage key: `module-script-html:once` (set to `1` before the reload)
 - Listens for `error` and `unhandledrejection`
 - Recognizes the Chrome, Firefox and Safari diagnostics above for `text/html` and other rejected types such as `text/plain` and `application/octet-stream`.
-- A generic module failure or a MIME type alone does not trigger a reload.
+- A generic module failure or a MIME type alone does not trigger a reload. Wrapped errors with an `Error.cause` chain are also checked.
 - If `module-script-html:once` is already set, it does not reload again
 - If `window` is missing (SSR), `installModuleScriptHtml` returns a no-op function without attaching listeners
 - `installModuleScriptHtml()` returns a `() => void` uninstall function that removes both `error` and `unhandledrejection` listeners and lets you reinstall. Duplicate calls return a no-op uninstall so they cannot detach active listeners.
