@@ -33,6 +33,12 @@ function createFakeWindow() {
     addEventListener(type: string, listener: Listener): void {
       listeners[type]?.push(listener);
     },
+    removeEventListener(type: string, listener: Listener): void {
+      const existing = listeners[type];
+      if (!existing) return;
+      const index = existing.indexOf(listener);
+      if (index !== -1) existing.splice(index, 1);
+    },
     sessionStorage,
     location,
   };
@@ -43,6 +49,12 @@ function createFakeWindow() {
     location,
     get reloads() {
       return reloads;
+    },
+    get errorListeners() {
+      return listeners.error.length;
+    },
+    get rejectionListeners() {
+      return listeners.unhandledrejection.length;
     },
     dispatchError(error: Error) {
       for (const listener of listeners.error) {
@@ -57,17 +69,52 @@ function createFakeWindow() {
   };
 }
 
+type FakeWindowEnv = ReturnType<typeof createFakeWindow>;
+
+async function withFakeGlobals<T>(fn: (env: FakeWindowEnv) => T | Promise<T>): Promise<T> {
+  const env = createFakeWindow();
+  const previousWindow = globalThis.window;
+  const previousStorage = globalThis.sessionStorage;
+  const previousLocation = globalThis.location;
+
+  // @ts-expect-error fake browser globals for the install tests
+  globalThis.window = env.fakeWindow;
+  // @ts-expect-error fake sessionStorage
+  globalThis.sessionStorage = env.sessionStorage;
+  // @ts-expect-error fake location
+  globalThis.location = env.location;
+
+  try {
+    return await fn(env);
+  } finally {
+    if (previousWindow === undefined) {
+      // @ts-expect-error restore Node globals
+      delete globalThis.window;
+    } else {
+      globalThis.window = previousWindow;
+    }
+    // @ts-expect-error restore Node globals
+    globalThis.sessionStorage = previousStorage;
+    // @ts-expect-error restore Node globals
+    globalThis.location = previousLocation;
+  }
+}
+
 test("install is a no-op when window is missing", async () => {
   const previousWindow = globalThis.window;
   // Node has no window. Keep that true for this check.
   // @ts-expect-error test deletes the browser global
   delete globalThis.window;
 
-  const { installModuleScriptHtml } = await import("../dist/install.js");
-  assert.doesNotThrow(() => installModuleScriptHtml());
-
-  if (previousWindow !== undefined) {
-    globalThis.window = previousWindow;
+  try {
+    const { installModuleScriptHtml } = await import("../dist/install.js");
+    const uninstall = installModuleScriptHtml();
+    assert.equal(typeof uninstall, "function");
+    assert.doesNotThrow(() => uninstall());
+  } finally {
+    if (previousWindow !== undefined) {
+      globalThis.window = previousWindow;
+    }
   }
 });
 
@@ -86,7 +133,7 @@ test("once guard reloads a matching MIME error only the first time", async () =>
 
   try {
     const { installModuleScriptHtml } = await import("../dist/install.js");
-    installModuleScriptHtml();
+    const uninstall = installModuleScriptHtml();
 
     env.dispatchError(new Error("Loading chunk 1 failed."));
     env.dispatchError(new Error("Failed to load module script"));
@@ -102,6 +149,8 @@ test("once guard reloads a matching MIME error only the first time", async () =>
     env.dispatchRejection(new Error(CHROME_WASM.replace("text/html", "application/octet-stream")));
     assert.equal(env.reloads, 1);
     assert.equal(env.sessionStorage.getItem("module-script-html:once"), "1");
+
+    uninstall();
   } finally {
     if (previousWindow === undefined) {
       // @ts-expect-error restore Node globals
@@ -114,4 +163,84 @@ test("once guard reloads a matching MIME error only the first time", async () =>
     // @ts-expect-error restore Node globals
     globalThis.location = previousLocation;
   }
+});
+
+test("uninstall detaches both error and unhandledrejection listeners", async () => {
+  await withFakeGlobals(async (env) => {
+    const { installModuleScriptHtml } = await import("../dist/install.js");
+    const uninstall = installModuleScriptHtml();
+    assert.equal(env.errorListeners, 1);
+    assert.equal(env.rejectionListeners, 1);
+
+    uninstall();
+    assert.equal(env.errorListeners, 0);
+    assert.equal(env.rejectionListeners, 0);
+
+    env.dispatchError(new Error(CHROME_WASM));
+    env.dispatchRejection(new Error(CHROME_WASM));
+    assert.equal(env.reloads, 0);
+    assert.equal(env.sessionStorage.getItem("module-script-html:once"), null);
+  });
+});
+
+test("reinstall attaches fresh listeners after uninstall", async () => {
+  await withFakeGlobals(async (env) => {
+    const { installModuleScriptHtml } = await import("../dist/install.js");
+    installModuleScriptHtml()();
+
+    const uninstall = installModuleScriptHtml();
+    try {
+      assert.equal(env.errorListeners, 1);
+      assert.equal(env.rejectionListeners, 1);
+
+      env.dispatchError(new Error(CHROME_WASM));
+      assert.equal(env.reloads, 1);
+      assert.equal(env.sessionStorage.getItem("module-script-html:once"), "1");
+    } finally {
+      uninstall();
+    }
+  });
+});
+
+test("duplicate install returns a no-op uninstall that keeps active listeners", async () => {
+  await withFakeGlobals(async (env) => {
+    const { installModuleScriptHtml } = await import("../dist/install.js");
+    const uninstall = installModuleScriptHtml();
+    try {
+      const duplicateUninstall = installModuleScriptHtml();
+      assert.equal(typeof duplicateUninstall, "function");
+      assert.doesNotThrow(() => duplicateUninstall());
+      assert.equal(env.errorListeners, 1);
+      assert.equal(env.rejectionListeners, 1);
+
+      env.dispatchError(new Error(CHROME_WASM));
+      assert.equal(env.reloads, 1);
+    } finally {
+      uninstall();
+    }
+    assert.equal(env.errorListeners, 0);
+    assert.equal(env.rejectionListeners, 0);
+  });
+});
+
+test("uninstall is idempotent and does not affect a later install", async () => {
+  await withFakeGlobals(async (env) => {
+    const { installModuleScriptHtml } = await import("../dist/install.js");
+    const uninstall = installModuleScriptHtml();
+    uninstall();
+    assert.doesNotThrow(() => uninstall());
+    assert.equal(env.errorListeners, 0);
+    assert.equal(env.rejectionListeners, 0);
+
+    const reinstall = installModuleScriptHtml();
+    try {
+      assert.equal(env.errorListeners, 1);
+      assert.equal(env.rejectionListeners, 1);
+    } finally {
+      reinstall();
+      assert.doesNotThrow(() => uninstall());
+      assert.equal(env.errorListeners, 0);
+      assert.equal(env.rejectionListeners, 0);
+    }
+  });
 });

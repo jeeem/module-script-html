@@ -4,18 +4,27 @@ const ONCE_KEY = "module-script-html:once";
 
 let installed = false;
 
-export function installModuleScriptHtml(): void {
-  if (typeof window === "undefined") return;
-  if (installed) return;
+export function installModuleScriptHtml(): () => void {
+  if (typeof window === "undefined") return () => {};
+  if (installed) return () => {};
   installed = true;
 
-  window.addEventListener("error", (event) => {
+  const target = window;
+  const onError = (event: ErrorEvent) => {
     reloadOnce(event.error ?? event.message);
-  });
-
-  window.addEventListener("unhandledrejection", (event) => {
+  };
+  const onUnhandledRejection = (event: PromiseRejectionEvent) => {
     reloadOnce(event.reason);
-  });
+  };
+
+  target.addEventListener("error", onError);
+  target.addEventListener("unhandledrejection", onUnhandledRejection);
+
+  return () => {
+    target.removeEventListener("error", onError);
+    target.removeEventListener("unhandledrejection", onUnhandledRejection);
+    installed = false;
+  };
 }
 
 function reloadOnce(error: unknown): void {
