@@ -20,7 +20,10 @@ export function installModuleScriptHtml(): () => void {
   target.addEventListener("error", onError);
   target.addEventListener("unhandledrejection", onUnhandledRejection);
 
+  let active = true;
   return () => {
+    if (!active) return;
+    active = false;
     target.removeEventListener("error", onError);
     target.removeEventListener("unhandledrejection", onUnhandledRejection);
     installed = false;

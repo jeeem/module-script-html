@@ -236,11 +236,21 @@ test("uninstall is idempotent and does not affect a later install", async () => 
     try {
       assert.equal(env.errorListeners, 1);
       assert.equal(env.rejectionListeners, 1);
+
+      // Calling a stale cleanup while a later install is active must not reset installed.
+      assert.doesNotThrow(() => uninstall());
+      assert.equal(env.errorListeners, 1);
+      assert.equal(env.rejectionListeners, 1);
+
+      const duplicateUninstall = installModuleScriptHtml();
+      duplicateUninstall();
+      assert.equal(env.errorListeners, 1);
+      assert.equal(env.rejectionListeners, 1);
     } finally {
       reinstall();
-      assert.doesNotThrow(() => uninstall());
       assert.equal(env.errorListeners, 0);
       assert.equal(env.rejectionListeners, 0);
+      assert.doesNotThrow(() => uninstall());
     }
   });
 });
