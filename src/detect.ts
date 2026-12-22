@@ -35,11 +35,24 @@ function matchesMessage(error: unknown): boolean {
   return !isJavaScript && type !== "application/wasm";
 }
 
+function matchesCauseChain(error: unknown, seen: Set<object>): boolean {
+  // Walk iteratively so a long or circular Error.cause chain cannot overflow.
+  while (typeof error === "object" && error !== null) {
+    if (seen.has(error)) return false;
+    seen.add(error);
+    if (matchesMessage(error)) return true;
+    if (!("cause" in error)) return false;
+    error = error.cause;
+  }
+  return matchesMessage(error);
+}
+
 export function isModuleScriptHtml(error: unknown): boolean {
-  if (matchesMessage(error)) return true;
+  const seen = new Set<object>();
+  if (matchesCauseChain(error, seen)) return true;
   if (typeof error !== "object" || error === null) return false;
   return (
-    ("error" in error && matchesMessage(error.error)) ||
-    ("reason" in error && matchesMessage(error.reason))
+    ("error" in error && matchesCauseChain(error.error, seen)) ||
+    ("reason" in error && matchesCauseChain(error.reason, seen))
   );
 }
