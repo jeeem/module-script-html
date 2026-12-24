@@ -37,6 +37,9 @@
       "import": "./dist/install-entry.js"
     }
   },
+  "sideEffects": [
+    "./dist/install-entry.js"
+  ],
   "files": [
     "dist"
   ],
