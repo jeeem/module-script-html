@@ -14,6 +14,10 @@ See the [browser module MIME error reference](docs/error-reference.md) for diagn
 import "module-script-html/install"
 ```
 
+## Framework recipes
+
+See [framework recipes](docs/framework-recipes.md) for plain ESM, Vite, Webpack, and custom `storageKey` examples.
+
 ## Where it runs
 
 The code lives in the frontend bundle only. It is not a backend. There is no account and no database.
