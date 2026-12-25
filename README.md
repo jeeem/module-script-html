@@ -37,6 +37,7 @@ One reload only covers a tab one deploy behind.
 ## Behavior
 
 - sessionStorage key: `module-script-html:once` (set to `1` before the reload)
+- Before reload, reads an optional `<meta name="deploy-id" content="...">` tag (falling back to `window.__MODULE_SCRIPT_HTML_DEPLOY_ID`) and stores `{"previous": string | null, "next": string | null}` in sessionStorage under `module-script-html:deploy`
 - Listens for `error` and `unhandledrejection`
 - Recognizes the Chrome, Firefox and Safari diagnostics above for `text/html` and other rejected types such as `text/plain` and `application/octet-stream`.
 - A generic module failure or a MIME type alone does not trigger a reload. Wrapped errors with an `Error.cause` chain are also checked.
