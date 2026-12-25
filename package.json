@@ -47,7 +47,8 @@
     "build": "tsc",
     "prepare": "tsc",
     "prepublishOnly": "npm test",
-    "test": "tsc && node --test test/*.test.ts"
+    "test": "tsc && node --test test/*.test.ts",
+    "smoke:pack": "node scripts/smoke-pack.mjs"
   },
   "publishConfig": {
     "access": "public"
