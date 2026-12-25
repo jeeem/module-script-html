@@ -40,7 +40,7 @@ export function installModuleScriptHtml(options?: InstallOptions): () => void {
   const onceKey = `${prefix}:once`;
   const deployKey = `${prefix}:deploy`;
 
-  clearOnceGuardForNewDeploy(onceKey, prefix, deployKey);
+  clearOnceGuardForNewDeploy(onceKey, prefix);
 
   const recover = (error: unknown) => reloadOnce(error, reload, onBeforeReload, onceKey, deployKey);
   const target = window;
@@ -105,7 +105,7 @@ function previousDeployId(deployKey: string): string | null {
 // that differs from the stored `next` deploy ID. When the current ID equals
 // the stored one, or either side is missing or corrupt, the guard stays, so a
 // broken deploy can never reload twice.
-function clearOnceGuardForNewDeploy(onceKey: string, storageKey: string, deployKey: string): void {
+function clearOnceGuardForNewDeploy(onceKey: string, storageKey: string): void {
   try {
     if (!sessionStorage.getItem(onceKey)) return;
     const transition = readDeployTransition(storageKey);

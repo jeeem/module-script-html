@@ -118,6 +118,34 @@ test("blank or whitespace-only storageKey falls back to module-script-html", (t)
   }
 });
 
+test("new deploy clears only the matching custom storageKey once guard", (t) => {
+  const env = setupBrowser(t);
+  env.store.set("app-a:deploy", JSON.stringify({ previous: "v1", next: "v2" }));
+  env.store.set("app-a:once", "1");
+  env.store.set("app-b:deploy", JSON.stringify({ previous: "b1", next: "b2" }));
+  env.store.set("app-b:once", "1");
+  (env.fakeWindow as EventTarget & { __MODULE_SCRIPT_HTML_DEPLOY_ID?: string }).__MODULE_SCRIPT_HTML_DEPLOY_ID = "v3";
+
+  const uninstall = installModuleScriptHtml({ storageKey: "app-a" });
+  t.after(uninstall);
+
+  assert.equal(env.store.has("app-a:once"), false);
+  assert.equal(env.store.get("app-b:once"), "1");
+
+  env.dispatchMimeError();
+  assert.equal(env.reloads, 1);
+  assert.equal(env.store.get("app-a:once"), "1");
+  assert.equal(env.store.get("app-b:once"), "1");
+  assert.deepEqual(JSON.parse(env.store.get("app-a:deploy")!), {
+    previous: "v2",
+    next: "v3",
+  });
+
+  env.dispatchMimeError();
+  assert.equal(env.reloads, 1);
+  assert.equal(env.store.get("app-b:once"), "1");
+});
+
 test("readDeployTransition supports custom storageKey and falls back for blank values", (t) => {
   const store = new Map<string, string>();
   const custom = { previous: "v1", next: "v2" };
