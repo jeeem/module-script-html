@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
-import { installModuleScriptHtml, type InstallOptions } from "module-script-html";
+import { installModuleScriptHtml, readDeployTransition, type InstallOptions } from "module-script-html";
 
 const ONCE_KEY = "module-script-html:once";
 const CHROME_MIME_ERROR =
@@ -96,6 +96,37 @@ test("does not call onBeforeReload for non-matching errors or when the once guar
   assert.deepEqual(events, ["once-set", "reload"]);
 });
 
+test("uses a custom reload once after recording the deploy and running onBeforeReload", (t) => {
+  const { events, fakeWindow, store } = setupBrowser(t);
+  let transition: ReturnType<typeof readDeployTransition> = null;
+  Object.assign(fakeWindow, { __MODULE_SCRIPT_HTML_DEPLOY_ID: "v2" });
+  store.set("module-script-html:deploy", JSON.stringify({ previous: null, next: "v1" }));
+
+  const uninstall = installModuleScriptHtml({
+    onBeforeReload() {
+      transition = readDeployTransition();
+      events.push("before-reload");
+      throw new Error("hook failed");
+    },
+    reload() {
+      events.push("custom-reload");
+    },
+  });
+  t.after(uninstall);
+
+  fakeWindow.dispatchEvent(Object.assign(new Event("error"), { message: "ordinary failure" }));
+  assert.deepEqual(events, []);
+
+  fakeWindow.dispatchEvent(
+    Object.assign(new Event("unhandledrejection"), { reason: new Error(CHROME_MIME_ERROR) }),
+  );
+  assert.deepEqual(events, ["once-set", "before-reload", "custom-reload"]);
+  assert.deepEqual(transition, { previous: "v1", next: "v2" });
+
+  fakeWindow.dispatchEvent(Object.assign(new Event("error"), { message: CHROME_MIME_ERROR }));
+  assert.deepEqual(events, ["once-set", "before-reload", "custom-reload"]);
+});
+
 test("still reloads when onBeforeReload throws", (t) => {
   const { events, fakeWindow } = setupBrowser(t);
   let called = 0;
@@ -122,6 +153,9 @@ test("remains a no-op during SSR when window is undefined", (t) => {
 
   const uninstall = installModuleScriptHtml({
     onBeforeReload() {
+      called = true;
+    },
+    reload() {
       called = true;
     },
   });

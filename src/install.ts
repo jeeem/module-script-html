@@ -11,6 +11,7 @@ declare global {
 
 export interface InstallOptions {
   onBeforeReload?: (error: unknown) => void;
+  reload?: () => void;
 }
 
 let installed = false;
@@ -37,15 +38,16 @@ export function installModuleScriptHtml(options?: InstallOptions): () => void {
 
   clearOnceGuardForNewDeploy();
 
-  const onBeforeReload = options?.onBeforeReload;
+  const { onBeforeReload, reload = () => location.reload() } = options ?? {};
+  const recover = (error: unknown) => reloadOnce(error, reload, onBeforeReload);
   const target = window;
   const onError = (event: ErrorEvent) => {
     const error = event.error ?? event.message;
-    if (isModuleScriptHtml(error)) reloadOnce(error, onBeforeReload);
-    else if (isHtmlModuleFailure(event.target)) reloadOnce(event, onBeforeReload);
+    if (isModuleScriptHtml(error)) recover(error);
+    else if (isHtmlModuleFailure(event.target)) recover(event);
   };
   const onUnhandledRejection = (event: PromiseRejectionEvent) => {
-    if (isModuleScriptHtml(event.reason)) reloadOnce(event.reason, onBeforeReload);
+    if (isModuleScriptHtml(event.reason)) recover(event.reason);
   };
 
   // Resource errors on script elements do not bubble.
@@ -114,7 +116,7 @@ function clearOnceGuardForNewDeploy(): void {
   }
 }
 
-function reloadOnce(error: unknown, onBeforeReload?: (error: unknown) => void): void {
+function reloadOnce(error: unknown, reload: () => void, onBeforeReload?: (error: unknown) => void): void {
   try {
     if (sessionStorage.getItem(ONCE_KEY)) return;
     const previous = previousDeployId();
@@ -129,7 +131,7 @@ function reloadOnce(error: unknown, onBeforeReload?: (error: unknown) => void): 
   } catch {
     // A failing callback must never block the recovery reload.
   }
-  location.reload();
+  reload();
 }
 
 export default installModuleScriptHtml;

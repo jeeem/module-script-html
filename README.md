@@ -46,7 +46,8 @@ One reload only covers a tab one deploy behind.
 - On install, the once guard is cleared when the current deploy ID is a non-empty string that differs from the stored `next` deploy ID, so a tab kept open across `v1` -> `v2` -> `v3` deploys can recover once per deploy; an equal, missing or corrupt deploy ID keeps the guard, so a broken deploy never reloads twice
 - If `window` is missing (SSR), `installModuleScriptHtml` returns a no-op function without attaching listeners
 - `installModuleScriptHtml(options?)` returns a `() => void` uninstall function that removes both `error` and `unhandledrejection` listeners and lets you reinstall. Duplicate calls return a no-op uninstall so they cannot detach active listeners.
-- Pass `{ onBeforeReload(error) { ... } }` to run a small synchronous hook right after `module-script-html:once` is set and before `location.reload()`. Errors thrown by the callback are caught so recovery still reloads.
+- Pass `{ onBeforeReload(error) { ... } }` to run a small synchronous hook right after `module-script-html:once` is set and before reloading. Errors thrown by the callback are caught so recovery still reloads.
+- Pass `{ reload: () => location.replace("/latest") }` to replace the default `location.reload()`. The custom callback runs after `onBeforeReload` and uses the same once-per-deploy guard.
 
 ## Read the last deploy transition
 
