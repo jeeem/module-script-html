@@ -10,8 +10,6 @@ See the [browser module MIME error reference](docs/error-reference.md) for diagn
 
 See [CDN and server caching](docs/cdn-and-server-caching.md) for why servers return `text/html` for stale module scripts after a deploy and how to set caching headers.
 
-See [Service Worker and Workbox stale module recovery](docs/service-worker.md) for denylisting module requests from the navigation fallback and pairing recovery with a service-worker update.
-
 ## Install
 
 ```ts
@@ -54,6 +52,7 @@ One reload only covers a tab one deploy behind.
 - Recognizes the Chrome, Firefox and Safari diagnostics above for `text/html` and other rejected types such as `text/plain` and `application/octet-stream`.
 - A generic module failure or a MIME type alone does not trigger a reload. Wrapped errors with an `Error.cause` chain are also checked.
 - If a module script emits an error without a message, the listener checks the latest Resource Timing entry for its URL. It reloads only if the browser reports a script response of `text/html`. It makes no extra request and skips this check when the browser does not expose the content type.
+- A `<link rel="modulepreload">` can fail the same way when a preloaded module is served as HTML. If the link emits an error without a message, the listener checks the latest Resource Timing entry for the link's `href` and reloads only if that entry was started by a `link` and reports `text/html`. Other links, such as `rel="stylesheet"` or `rel="preload"`, are ignored.
 - If `module-script-html:once` is already set, it does not reload again
 - On install, the once guard is cleared when the current deploy ID is a non-empty string that differs from the stored `next` deploy ID, so a tab kept open across `v1` -> `v2` -> `v3` deploys can recover once per deploy; an equal, missing or corrupt deploy ID keeps the guard, so a broken deploy never reloads twice
 - If `window` is missing (SSR), `installModuleScriptHtml` returns a no-op function without attaching listeners
