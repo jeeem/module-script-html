@@ -163,6 +163,24 @@ test("a non-bubbling module error with an HTML response reloads only once", asyn
   });
 });
 
+test("module resource errors compare the media type without case or parameters", async () => {
+  await withFakeGlobals(async (env) => {
+    const { installModuleScriptHtml } = await import("../dist/install.js");
+    const uninstall = installModuleScriptHtml();
+    try {
+      const script = new FakeScript();
+      env.resources.push({ initiatorType: "script", contentType: "text/htmlx; charset=utf-8" });
+      env.dispatchResourceError(script);
+      assert.equal(env.reloads, 0);
+      env.resources.push({ initiatorType: "script", contentType: "TEXT/HTML ; charset=utf-8" });
+      env.dispatchResourceError(script);
+      assert.equal(env.reloads, 1);
+    } finally {
+      uninstall();
+    }
+  });
+});
+
 test("resource errors need HTML timing evidence for the same module", async () => {
   await withFakeGlobals(async (env) => {
     const { installModuleScriptHtml } = await import("../dist/install.js");

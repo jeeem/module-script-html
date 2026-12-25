@@ -26,7 +26,8 @@ function isHtmlModuleFailure(target: EventTarget | null): boolean {
   const entries = window.performance?.getEntriesByName?.(target.src, "resource");
   const latest = entries?.[entries.length - 1];
   if (!latest || !("initiatorType" in latest) || latest.initiatorType !== "script") return false;
-  return "contentType" in latest && latest.contentType === "text/html";
+  if (!("contentType" in latest) || typeof latest.contentType !== "string") return false;
+  return latest.contentType.split(";", 1)[0].trim().toLowerCase() === "text/html";
 }
 
 export function installModuleScriptHtml(options?: InstallOptions): () => void {
