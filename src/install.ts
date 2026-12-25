@@ -9,21 +9,26 @@ declare global {
   }
 }
 
+export interface InstallOptions {
+  onBeforeReload?: (error: unknown) => void;
+}
+
 let installed = false;
 
-export function installModuleScriptHtml(): () => void {
+export function installModuleScriptHtml(options?: InstallOptions): () => void {
   if (typeof window === "undefined") return () => {};
   if (installed) return () => {};
   installed = true;
 
   clearOnceGuardForNewDeploy();
 
+  const onBeforeReload = options?.onBeforeReload;
   const target = window;
   const onError = (event: ErrorEvent) => {
-    reloadOnce(event.error ?? event.message);
+    reloadOnce(event.error ?? event.message, onBeforeReload);
   };
   const onUnhandledRejection = (event: PromiseRejectionEvent) => {
-    reloadOnce(event.reason);
+    reloadOnce(event.reason, onBeforeReload);
   };
 
   target.addEventListener("error", onError);
@@ -91,7 +96,7 @@ function clearOnceGuardForNewDeploy(): void {
   }
 }
 
-function reloadOnce(error: unknown): void {
+function reloadOnce(error: unknown, onBeforeReload?: (error: unknown) => void): void {
   if (!isModuleScriptHtml(error)) return;
   try {
     if (sessionStorage.getItem(ONCE_KEY)) return;
@@ -101,6 +106,11 @@ function reloadOnce(error: unknown): void {
     sessionStorage.setItem(ONCE_KEY, "1");
   } catch {
     return;
+  }
+  try {
+    onBeforeReload?.(error);
+  } catch {
+    // A failing callback must never block the recovery reload.
   }
   location.reload();
 }
