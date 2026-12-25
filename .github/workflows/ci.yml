@@ -26,7 +26,7 @@ jobs:
       # Node 20 cannot load the .ts test files directly.
       - name: Enable TypeScript tests on Node 20
         if: matrix.node == 20
-        run: |
-          npm install --no-save --ignore-scripts tsx@4.23.16
-          echo "NODE_OPTIONS=--import=tsx" >> "$GITHUB_ENV"
+        run: npm install --no-save --ignore-scripts tsx@4.23.16
       - run: npm test
+        env:
+          NODE_OPTIONS: ${{ matrix.node == 20 && '--import=tsx' || '' }}
