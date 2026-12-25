@@ -1,7 +1,7 @@
+import { DEPLOY_KEY } from "./deploy.js";
 import { isModuleScriptHtml } from "./detect.js";
 
 const ONCE_KEY = "module-script-html:once";
-const DEPLOY_KEY = "module-script-html:deploy";
 
 declare global {
   interface Window {

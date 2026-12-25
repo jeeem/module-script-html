@@ -45,6 +45,21 @@ One reload only covers a tab one deploy behind.
 - If `window` is missing (SSR), `installModuleScriptHtml` returns a no-op function without attaching listeners
 - `installModuleScriptHtml()` returns a `() => void` uninstall function that removes both `error` and `unhandledrejection` listeners and lets you reinstall. Duplicate calls return a no-op uninstall so they cannot detach active listeners.
 
+## Read the last deploy transition
+
+After a reload, read the IDs saved in this tab without clearing them or installing a listener.
+
+```ts
+import { readDeployTransition } from "module-script-html"
+
+const transition = readDeployTransition()
+if (transition) {
+  console.log(transition.previous, transition.next)
+}
+```
+
+Either ID can be `null` if it was unknown. The helper returns `null` if the record is missing or invalid, if storage is unavailable, or during server rendering.
+
 ## First session
 
 1. At the repo root, run `npm install`.
