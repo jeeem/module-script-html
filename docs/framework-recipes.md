@@ -94,7 +94,7 @@ installModuleScriptHtml({
 
 ## Webpack
 
-Install early in the entry chunk, before other app imports run:
+Install early in the entry chunk, before other app imports run. Use a dynamic `import()` for the rest of the app so static imports are not hoisted ahead of `installModuleScriptHtml(...)`:
 
 ```js
 // src/index.js
@@ -114,7 +114,8 @@ if (lastTransition) {
   console.log("Last deploy transition", lastTransition.previous, lastTransition.next)
 }
 
-import "./bootstrap"
+// Dynamic import so bootstrap runs after installModuleScriptHtml() above.
+import("./bootstrap")
 ```
 
 Use `onBeforeReload` for small synchronous work such as logging. To change the reload behavior, pass `reload` (for example `reload: () => location.replace("/latest")`); the custom reload runs after `onBeforeReload` and uses the same once-per-deploy guard.
