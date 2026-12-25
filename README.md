@@ -50,6 +50,7 @@ One reload only covers a tab one deploy behind.
 - `installModuleScriptHtml(options?)` returns a `() => void` uninstall function that removes both `error` and `unhandledrejection` listeners and lets you reinstall. Duplicate calls return a no-op uninstall so they cannot detach active listeners.
 - Pass `{ onBeforeReload(error) { ... } }` to run a small synchronous hook right after `module-script-html:once` is set and before reloading. Errors thrown by the callback are caught so recovery still reloads.
 - Pass `{ reload: () => location.replace("/latest") }` to replace the default `location.reload()`. The custom callback runs after `onBeforeReload` and uses the same once-per-deploy guard.
+- Pass `{ shouldReload(error) { return condition } }` to decide whether a matching error should trigger the guarded reload before the once guard or deploy transition is written. Returning `false` skips the reload and leaves the once guard unset, so a later matching error can still recover. Errors thrown by the predicate are caught and the guarded reload proceeds.
 
 ## Read the last deploy transition
 

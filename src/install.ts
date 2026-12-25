@@ -10,6 +10,7 @@ declare global {
 export interface InstallOptions {
   onBeforeReload?: (error: unknown) => void;
   reload?: () => void;
+  shouldReload?: (error: unknown) => boolean;
   storageKey?: string;
 }
 
@@ -35,14 +36,20 @@ export function installModuleScriptHtml(options?: InstallOptions): () => void {
   if (installed) return () => {};
   installed = true;
 
-  const { onBeforeReload, reload = () => location.reload(), storageKey } = options ?? {};
+  const {
+    onBeforeReload,
+    reload = () => location.reload(),
+    shouldReload,
+    storageKey,
+  } = options ?? {};
   const prefix = normalizeStorageKey(storageKey);
   const onceKey = `${prefix}:once`;
   const deployKey = `${prefix}:deploy`;
 
   clearOnceGuardForNewDeploy(onceKey, prefix);
 
-  const recover = (error: unknown) => reloadOnce(error, reload, onBeforeReload, onceKey, deployKey);
+  const recover = (error: unknown) =>
+    reloadOnce(error, reload, onBeforeReload, shouldReload, onceKey, deployKey);
   const target = window;
   const onError = (event: ErrorEvent) => {
     const error = event.error ?? event.message;
@@ -123,9 +130,22 @@ function reloadOnce(
   error: unknown,
   reload: () => void,
   onBeforeReload: ((error: unknown) => void) | undefined,
+  shouldReload: ((error: unknown) => boolean) | undefined,
   onceKey: string,
   deployKey: string,
 ): void {
+  try {
+    if (sessionStorage.getItem(onceKey)) return;
+  } catch {
+    return;
+  }
+  if (shouldReload) {
+    try {
+      if (!shouldReload(error)) return;
+    } catch {
+      // A failing predicate must never block the recovery reload.
+    }
+  }
   try {
     if (sessionStorage.getItem(onceKey)) return;
     const previous = previousDeployId(deployKey);
