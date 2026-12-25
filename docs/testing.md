@@ -4,7 +4,7 @@ This guide shows how to test `module-script-html` recovery reliably in unit test
 
 ## Unit testing `installModuleScriptHtml()`
 
-`installModuleScriptHtml(options?)` returns an `uninstall()` function that removes both the `error` and `unhandledrejection` listeners and resets the internal installed flag so the next test can reinstall cleanly. Always call `uninstall()` and clear `sessionStorage` between test cases.
+`installModuleScriptHtml(options?)` returns an `uninstall()` function that removes both the `error` and `unhandledrejection` listeners and resets the internal installed flag so the next test can reinstall cleanly. Always call `uninstall()` and clear `sessionStorage` between test cases. Note that the unit-test snippets below assume a DOM-like test environment (such as JSDOM or happy-dom) or stubbed `window`, `document`, and `sessionStorage`, since plain `node:test` does not define those globals.
 
 ```ts
 import assert from "node:assert/strict";
@@ -25,13 +25,18 @@ afterEach(() => {
 test("reloads once using custom callbacks and guards repeated errors", () => {
   const events: string[] = [];
 
+  // A matching module-script MIME error reaches shouldReload; returning false leaves the once guard unset.
+  const mimeError = new TypeError(
+    'Failed to load module script: Expected a JavaScript-or-Wasm module script but the server responded with a MIME type of "text/html".',
+  );
+  let allowReload = false;
   uninstall = installModuleScriptHtml({
     storageKey: STORAGE_KEY,
     onBeforeReload(error) {
       events.push(`before:${String(error)}`);
     },
     shouldReload(error) {
-      const allowed = error instanceof Error && error.message.includes("text/html");
+      const allowed = allowReload && error instanceof Error && error.message.includes("text/html");
       events.push(`should:${allowed}`);
       return allowed;
     },
@@ -40,22 +45,18 @@ test("reloads once using custom callbacks and guards repeated errors", () => {
     },
   });
 
-  // Ignored because shouldReload returns false (once guard stays unset).
-  window.dispatchEvent(
-    new ErrorEvent("error", { error: new TypeError("unrelated failure") }),
-  );
+  window.dispatchEvent(new ErrorEvent("error", { error: mimeError }));
   assert.equal(sessionStorage.getItem(`${STORAGE_KEY}:once`), null);
 
-  // Matching error triggers shouldReload -> once guard -> onBeforeReload -> reload.
-  const mimeError = new TypeError(
-    'Failed to load module script: Expected a JavaScript-or-Wasm module script but the server responded with a MIME type of "text/html".',
-  );
+  // Once shouldReload allows it, recovery runs: shouldReload -> once guard -> onBeforeReload -> reload.
+  allowReload = true;
   window.dispatchEvent(new ErrorEvent("error", { error: mimeError }));
   // A repeated error in the same deploy does not reload again.
   window.dispatchEvent(new ErrorEvent("error", { error: mimeError }));
 
   assert.equal(sessionStorage.getItem(`${STORAGE_KEY}:once`), "1");
   assert.deepEqual(events, [
+    "should:false",
     "should:true",
     `before:${String(mimeError)}`,
     "reload",
@@ -139,8 +140,8 @@ test("reloads once when a stale module script returns text/html", async ({ page 
     if (frame === page.mainFrame()) documentLoads += 1;
   });
 
-  // Always return HTML for the stale chunk to prove recovery does not loop.
-  await page.route("**/assets/stale-chunk.js", async (route) => {
+  // Always return HTML for the stale chunk (including ?repeat=1) to prove recovery does not loop.
+  await page.route("**/assets/stale-chunk.js*", async (route) => {
     staleRequests += 1;
     await route.fulfill({
       status: 200,
@@ -152,30 +153,29 @@ test("reloads once when a stale module script returns text/html", async ({ page 
   await page.goto("/");
   const initialLoads = documentLoads;
 
-  // Trigger a dynamic import without swallowing the rejection so unhandledrejection fires.
+  // Append a real <script type="module"> element so Chromium fires a capture-phase error event
+  // and records PerformanceResourceTiming.contentType as "text/html".
   await page.evaluate(() => {
-    setTimeout(() => {
-      void import(/* @vite-ignore */ "/assets/stale-chunk.js");
-    }, 0);
+    const script = document.createElement("script");
+    script.type = "module";
+    script.src = "/assets/stale-chunk.js";
+    document.head.appendChild(script);
   });
 
   // Wait for the single reload to finish.
   await page.waitForFunction(() => sessionStorage.getItem("module-script-html:once") === "1");
   await expect.poll(() => documentLoads).toBe(initialLoads + 1);
 
-  // Trigger the same stale module error again and confirm there is no second reload.
+  // Trigger a second real routed failure and confirm there is no second reload.
   await page.evaluate(() => {
-    window.dispatchEvent(
-      new ErrorEvent("error", {
-        error: new TypeError(
-          'Failed to load module script: Expected a JavaScript-or-Wasm module script but the server responded with a MIME type of "text/html".',
-        ),
-      }),
-    );
+    const script = document.createElement("script");
+    script.type = "module";
+    script.src = "/assets/stale-chunk.js?repeat=1";
+    document.head.appendChild(script);
   });
+  await expect.poll(() => staleRequests).toBe(2);
   await page.waitForTimeout(300);
 
-  expect(staleRequests).toBeGreaterThanOrEqual(1);
   expect(documentLoads).toBe(initialLoads + 1);
 });
 ```
