@@ -20,6 +20,8 @@ import "module-script-html/install"
 
 See [framework recipes](docs/framework-recipes.md) for plain ESM, Vite, Webpack, and custom `storageKey` examples.
 
+See the [testing guide](docs/testing.md) for unit-testing `installModuleScriptHtml()` and simulating stale module scripts in Playwright.
+
 ## Where it runs
 
 The code lives in the frontend bundle only. It is not a backend. There is no account and no database.
