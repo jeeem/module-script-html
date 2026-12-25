@@ -75,3 +75,16 @@ Keep the one-reload behavior. A pull request should say what changed and how it 
 Coding agents should follow the same rules in [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md).
 
 If you find this package useful, please star the repo on GitHub.
+
+## Read the deploy transition
+
+The root entry exposes the deploy IDs recorded before a reload:
+
+```ts
+import { readDeployTransition } from "module-script-html";
+
+const transition = readDeployTransition();
+// { previous: "release-1", next: "release-2" } or null
+```
+
+The helper returns `null` when no valid transition is available and never throws for unavailable or blocked session storage.
