@@ -4,7 +4,12 @@ import { test } from "node:test";
 const CHROME_WASM =
   'Failed to load module script: Expected a JavaScript-or-Wasm module script but the server responded with a MIME type of "text/html".';
 
-type Listener = (event: { error?: unknown; message?: string; reason?: unknown }) => void;
+type Listener = (event: { error?: unknown; message?: string; reason?: unknown; target?: unknown }) => void;
+
+class FakeScript {
+  type = "module";
+  src = "https://example.com/app.js";
+}
 
 function createFakeWindow() {
   const listeners: Record<string, Listener[]> = {
@@ -32,11 +37,22 @@ function createFakeWindow() {
     },
   };
 
+  const capturing = new Set<Listener>();
+  const resources: { initiatorType: string; contentType?: string }[] = [];
   const fakeWindow = {
-    addEventListener(type: string, listener: Listener): void {
+    HTMLScriptElement: FakeScript,
+    performance: {
+      getEntriesByName(name: string, type: string) {
+        return name === "https://example.com/app.js" && type === "resource" ? resources : [];
+      },
+    },
+    addEventListener(type: string, listener: Listener, capture = false): void {
+      if (capture) capturing.add(listener);
       listeners[type]?.push(listener);
     },
-    removeEventListener(type: string, listener: Listener): void {
+    removeEventListener(type: string, listener: Listener, capture = false): void {
+      if (capturing.has(listener) !== capture) return;
+      capturing.delete(listener);
       const existing = listeners[type];
       if (!existing) return;
       const index = existing.indexOf(listener);
@@ -58,6 +74,12 @@ function createFakeWindow() {
     },
     get rejectionListeners() {
       return listeners.unhandledrejection.length;
+    },
+    resources,
+    dispatchResourceError(target: FakeScript) {
+      for (const listener of listeners.error) {
+        if (capturing.has(listener)) listener({ target });
+      }
     },
     dispatchError(error: Error) {
       for (const listener of listeners.error) {
@@ -119,6 +141,51 @@ test("install is a no-op when window is missing", async () => {
       globalThis.window = previousWindow;
     }
   }
+});
+
+test("a non-bubbling module error with an HTML response reloads only once", async () => {
+  await withFakeGlobals(async (env) => {
+    const { installModuleScriptHtml } = await import("../dist/install.js");
+    const uninstall = installModuleScriptHtml();
+    try {
+      const script = new FakeScript();
+      env.resources.push({ initiatorType: "script", contentType: "text/html" });
+      env.dispatchResourceError(script);
+      env.dispatchResourceError(script);
+      assert.equal(env.reloads, 1);
+      assert.equal(env.sessionStorage.getItem("module-script-html:once"), "1");
+    } finally {
+      uninstall();
+    }
+    assert.equal(env.errorListeners, 0);
+  });
+});
+
+test("resource errors need HTML timing evidence for the same module", async () => {
+  await withFakeGlobals(async (env) => {
+    const { installModuleScriptHtml } = await import("../dist/install.js");
+    const uninstall = installModuleScriptHtml();
+    try {
+      const script = new FakeScript();
+      env.dispatchResourceError(script);
+      env.resources.push({ initiatorType: "script" });
+      env.dispatchResourceError(script);
+      env.resources.push({ initiatorType: "fetch", contentType: "text/html" });
+      env.dispatchResourceError(script);
+      env.resources.push({ initiatorType: "script", contentType: "text/html" });
+      script.type = "text/javascript";
+      env.dispatchResourceError(script);
+      script.type = "module";
+      const other = new FakeScript();
+      other.src = "https://example.com/another.js";
+      env.dispatchResourceError(other);
+      env.resources.push({ initiatorType: "script", contentType: "text/javascript" });
+      env.dispatchResourceError(script);
+      assert.equal(env.reloads, 0);
+    } finally {
+      uninstall();
+    }
+  });
 });
 
 test("once guard reloads a matching MIME error only the first time", async () => {
