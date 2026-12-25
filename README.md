@@ -8,6 +8,8 @@ Firefox reports `Loading module from ... was blocked because of a disallowed MIM
 
 See the [browser module MIME error reference](docs/error-reference.md) for diagnostic examples and the resource-error fallback.
 
+See [CDN and server caching](docs/cdn-and-server-caching.md) for why servers return `text/html` for stale module scripts after a deploy and how to set caching headers.
+
 ## Install
 
 ```ts
