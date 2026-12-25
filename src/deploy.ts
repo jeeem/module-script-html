@@ -1,15 +1,21 @@
-export const DEPLOY_KEY = "module-script-html:deploy";
+export const DEFAULT_STORAGE_KEY = "module-script-html";
+export const DEPLOY_KEY = `${DEFAULT_STORAGE_KEY}:deploy`;
 
 export interface DeployTransition {
   previous: string | null;
   next: string | null;
 }
 
-export function readDeployTransition(): DeployTransition | null {
+export function normalizeStorageKey(storageKey?: string): string {
+  const trimmed = typeof storageKey === "string" ? storageKey.trim() : "";
+  return trimmed === "" ? DEFAULT_STORAGE_KEY : trimmed;
+}
+
+export function readDeployTransition(storageKey?: string): DeployTransition | null {
   if (typeof window === "undefined") return null;
 
   try {
-    const raw = sessionStorage.getItem(DEPLOY_KEY);
+    const raw = sessionStorage.getItem(`${normalizeStorageKey(storageKey)}:deploy`);
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
     if (
