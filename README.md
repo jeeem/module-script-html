@@ -42,6 +42,7 @@ One reload only covers a tab one deploy behind.
 - Recognizes the Chrome, Firefox and Safari diagnostics above for `text/html` and other rejected types such as `text/plain` and `application/octet-stream`.
 - A generic module failure or a MIME type alone does not trigger a reload. Wrapped errors with an `Error.cause` chain are also checked.
 - If `module-script-html:once` is already set, it does not reload again
+- On install, the once guard is cleared when the current deploy ID is a non-empty string that differs from the stored `next` deploy ID, so a tab kept open across `v1` -> `v2` -> `v3` deploys can recover once per deploy; an equal, missing or corrupt deploy ID keeps the guard, so a broken deploy never reloads twice
 - If `window` is missing (SSR), `installModuleScriptHtml` returns a no-op function without attaching listeners
 - `installModuleScriptHtml()` returns a `() => void` uninstall function that removes both `error` and `unhandledrejection` listeners and lets you reinstall. Duplicate calls return a no-op uninstall so they cannot detach active listeners.
 

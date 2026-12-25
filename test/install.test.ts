@@ -21,6 +21,9 @@ function createFakeWindow() {
     setItem(key: string, value: string): void {
       store.set(key, String(value));
     },
+    removeItem(key: string): void {
+      store.delete(key);
+    },
   };
 
   const location = {
@@ -301,4 +304,164 @@ test("uninstall is idempotent and does not affect a later install", async () => 
       assert.doesNotThrow(() => uninstall());
     }
   });
+});
+
+test("install clears the once guard when the current deploy ID differs from the stored next", async () => {
+  await withFakeGlobals(async (env) => {
+    const { installModuleScriptHtml } = await import("../dist/install.js");
+    env.sessionStorage.setItem(
+      "module-script-html:deploy",
+      JSON.stringify({ previous: "v1", next: "v2" })
+    );
+    env.sessionStorage.setItem("module-script-html:once", "1");
+    // @ts-expect-error fake deploy id global
+    env.fakeWindow.__MODULE_SCRIPT_HTML_DEPLOY_ID = "v3";
+
+    const uninstall = installModuleScriptHtml();
+    try {
+      assert.equal(env.sessionStorage.getItem("module-script-html:once"), null);
+
+      // The guard is gone, so the next matching MIME error reloads once again.
+      env.dispatchError(new Error(CHROME_WASM));
+      assert.equal(env.reloads, 1);
+
+      // And the re-armed guard stops the second reload.
+      env.dispatchError(new Error(CHROME_WASM));
+      assert.equal(env.reloads, 1);
+      assert.equal(env.sessionStorage.getItem("module-script-html:once"), "1");
+    } finally {
+      uninstall();
+    }
+  });
+});
+
+test("install keeps the once guard when the current deploy ID equals the stored next", async () => {
+  await withFakeGlobals(async (env) => {
+    const { installModuleScriptHtml } = await import("../dist/install.js");
+    env.sessionStorage.setItem(
+      "module-script-html:deploy",
+      JSON.stringify({ previous: "v1", next: "v2" })
+    );
+    env.sessionStorage.setItem("module-script-html:once", "1");
+    // @ts-expect-error fake deploy id global
+    env.fakeWindow.__MODULE_SCRIPT_HTML_DEPLOY_ID = "v2";
+
+    const uninstall = installModuleScriptHtml();
+    try {
+      assert.equal(env.sessionStorage.getItem("module-script-html:once"), "1");
+      env.dispatchError(new Error(CHROME_WASM));
+      assert.equal(env.reloads, 0);
+    } finally {
+      uninstall();
+    }
+  });
+});
+
+test("install keeps the once guard when the current deploy ID is missing", async () => {
+  await withFakeGlobals(async (env) => {
+    const { installModuleScriptHtml } = await import("../dist/install.js");
+    env.sessionStorage.setItem(
+      "module-script-html:deploy",
+      JSON.stringify({ previous: "v1", next: "v2" })
+    );
+    env.sessionStorage.setItem("module-script-html:once", "1");
+
+    const uninstall = installModuleScriptHtml();
+    try {
+      assert.equal(env.sessionStorage.getItem("module-script-html:once"), "1");
+      env.dispatchError(new Error(CHROME_WASM));
+      assert.equal(env.reloads, 0);
+    } finally {
+      uninstall();
+    }
+  });
+});
+
+test("install keeps the once guard when the stored next is null", async () => {
+  await withFakeGlobals(async (env) => {
+    const { installModuleScriptHtml } = await import("../dist/install.js");
+    env.sessionStorage.setItem(
+      "module-script-html:deploy",
+      JSON.stringify({ previous: "v1", next: null })
+    );
+    env.sessionStorage.setItem("module-script-html:once", "1");
+    // @ts-expect-error fake deploy id global
+    env.fakeWindow.__MODULE_SCRIPT_HTML_DEPLOY_ID = "v2";
+
+    const uninstall = installModuleScriptHtml();
+    try {
+      assert.equal(env.sessionStorage.getItem("module-script-html:once"), "1");
+      env.dispatchError(new Error(CHROME_WASM));
+      assert.equal(env.reloads, 0);
+    } finally {
+      uninstall();
+    }
+  });
+});
+
+test("install keeps the once guard when the stored record is corrupt", async () => {
+  await withFakeGlobals(async (env) => {
+    const { installModuleScriptHtml } = await import("../dist/install.js");
+    env.sessionStorage.setItem("module-script-html:deploy", "not-json{");
+    env.sessionStorage.setItem("module-script-html:once", "1");
+    // @ts-expect-error fake deploy id global
+    env.fakeWindow.__MODULE_SCRIPT_HTML_DEPLOY_ID = "v3";
+
+    const uninstall = installModuleScriptHtml();
+    try {
+      assert.equal(env.sessionStorage.getItem("module-script-html:once"), "1");
+      env.dispatchError(new Error(CHROME_WASM));
+      assert.equal(env.reloads, 0);
+    } finally {
+      uninstall();
+    }
+  });
+});
+
+test("install does not throw when sessionStorage is restricted", async () => {
+  const env = createFakeWindow();
+  const previousWindow = globalThis.window;
+  const previousStorage = globalThis.sessionStorage;
+  const previousLocation = globalThis.location;
+
+  const throwingStorage = {
+    getItem(): string | null {
+      throw new Error("SecurityError");
+    },
+    setItem(): void {
+      throw new Error("SecurityError");
+    },
+    removeItem(): void {
+      throw new Error("SecurityError");
+    },
+  };
+
+  // @ts-expect-error fake browser globals for the restricted-storage test
+  globalThis.window = env.fakeWindow;
+  // @ts-expect-error fake sessionStorage
+  globalThis.sessionStorage = throwingStorage;
+  // @ts-expect-error fake location
+  globalThis.location = env.location;
+
+  try {
+    const { installModuleScriptHtml } = await import("../dist/install.js");
+    const uninstall = installModuleScriptHtml();
+    try {
+      assert.doesNotThrow(() => env.dispatchError(new Error(CHROME_WASM)));
+      assert.equal(env.reloads, 0);
+    } finally {
+      uninstall();
+    }
+  } finally {
+    if (previousWindow === undefined) {
+      // @ts-expect-error restore Node globals
+      delete globalThis.window;
+    } else {
+      globalThis.window = previousWindow;
+    }
+    // @ts-expect-error restore Node globals
+    globalThis.sessionStorage = previousStorage;
+    // @ts-expect-error restore Node globals
+    globalThis.location = previousLocation;
+  }
 });

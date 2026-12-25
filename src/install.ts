@@ -1,4 +1,4 @@
-import { DEPLOY_KEY } from "./deploy.js";
+import { DEPLOY_KEY, readDeployTransition } from "./deploy.js";
 import { isModuleScriptHtml } from "./detect.js";
 
 const ONCE_KEY = "module-script-html:once";
@@ -15,6 +15,8 @@ export function installModuleScriptHtml(): () => void {
   if (typeof window === "undefined") return () => {};
   if (installed) return () => {};
   installed = true;
+
+  clearOnceGuardForNewDeploy();
 
   const target = window;
   const onError = (event: ErrorEvent) => {
@@ -67,6 +69,26 @@ function previousDeployId(): string | null {
     return null;
   }
   return null;
+}
+
+// A tab can outlive the deploy it last reloaded for: `v1` -> reload -> `v2`
+// loaded, then `v3` deploys and the next MIME error must recover once again.
+// The guard is cleared only when the current deploy ID is a non-empty string
+// that differs from the stored `next` deploy ID. When the current ID equals
+// the stored one, or either side is missing or corrupt, the guard stays, so a
+// broken deploy can never reload twice.
+function clearOnceGuardForNewDeploy(): void {
+  try {
+    if (!sessionStorage.getItem(ONCE_KEY)) return;
+    const transition = readDeployTransition();
+    const storedNext = transition === null ? null : transition.next;
+    const current = readDeployId();
+    if (current === null || storedNext === null || storedNext === "") return;
+    if (current === storedNext) return;
+    sessionStorage.removeItem(ONCE_KEY);
+  } catch {
+    return;
+  }
 }
 
 function reloadOnce(error: unknown): void {
