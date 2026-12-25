@@ -8,6 +8,7 @@ declare global {
 }
 
 export interface InstallOptions {
+  deployId?: string;
   onBeforeReload?: (error: unknown) => void;
   reload?: () => void;
   storageKey?: string;
@@ -35,14 +36,14 @@ export function installModuleScriptHtml(options?: InstallOptions): () => void {
   if (installed) return () => {};
   installed = true;
 
-  const { onBeforeReload, reload = () => location.reload(), storageKey } = options ?? {};
+  const { deployId, onBeforeReload, reload = () => location.reload(), storageKey } = options ?? {};
   const prefix = normalizeStorageKey(storageKey);
   const onceKey = `${prefix}:once`;
   const deployKey = `${prefix}:deploy`;
 
-  clearOnceGuardForNewDeploy(onceKey, prefix);
+  clearOnceGuardForNewDeploy(onceKey, prefix, deployId);
 
-  const recover = (error: unknown) => reloadOnce(error, reload, onBeforeReload, onceKey, deployKey);
+  const recover = (error: unknown) => reloadOnce(error, reload, onBeforeReload, onceKey, deployKey, deployId);
   const target = window;
   const onError = (event: ErrorEvent) => {
     const error = event.error ?? event.message;
@@ -67,7 +68,10 @@ export function installModuleScriptHtml(options?: InstallOptions): () => void {
   };
 }
 
-function readDeployId(): string | null {
+function readDeployId(explicitDeployId?: string): string | null {
+  if (typeof explicitDeployId === "string" && explicitDeployId.trim() !== "") {
+    return explicitDeployId.trim();
+  }
   if (
     typeof document === "object" &&
     document !== null &&
@@ -105,12 +109,12 @@ function previousDeployId(deployKey: string): string | null {
 // that differs from the stored `next` deploy ID. When the current ID equals
 // the stored one, or either side is missing or corrupt, the guard stays, so a
 // broken deploy can never reload twice.
-function clearOnceGuardForNewDeploy(onceKey: string, storageKey: string): void {
+function clearOnceGuardForNewDeploy(onceKey: string, storageKey: string, deployId?: string): void {
   try {
     if (!sessionStorage.getItem(onceKey)) return;
     const transition = readDeployTransition(storageKey);
     const storedNext = transition === null ? null : transition.next;
-    const current = readDeployId();
+    const current = readDeployId(deployId);
     if (current === null || storedNext === null || storedNext === "") return;
     if (current === storedNext) return;
     sessionStorage.removeItem(onceKey);
@@ -125,11 +129,12 @@ function reloadOnce(
   onBeforeReload: ((error: unknown) => void) | undefined,
   onceKey: string,
   deployKey: string,
+  deployId?: string,
 ): void {
   try {
     if (sessionStorage.getItem(onceKey)) return;
     const previous = previousDeployId(deployKey);
-    const next = readDeployId();
+    const next = readDeployId(deployId);
     sessionStorage.setItem(deployKey, JSON.stringify({ previous, next }));
     sessionStorage.setItem(onceKey, "1");
   } catch {
