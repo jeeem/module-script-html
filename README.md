@@ -6,6 +6,8 @@ People already search for this: `Failed to load module script: Expected a JavaSc
 
 Firefox reports `Loading module from ... was blocked because of a disallowed MIME type ("text/html")`. Safari reports `'text/html' is not a valid JavaScript MIME type`.
 
+See the [browser module MIME error reference](docs/error-reference.md) for diagnostic examples and the resource-error fallback.
+
 ## Install
 
 ```ts
