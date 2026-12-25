@@ -1,4 +1,4 @@
-import { DEPLOY_KEY } from "./deploy.js";
+import { DEPLOY_KEY, readDeployTransition } from "./deploy.js";
 import { isModuleScriptHtml } from "./detect.js";
 
 const ONCE_KEY = "module-script-html:once";
@@ -15,6 +15,8 @@ export function installModuleScriptHtml(): () => void {
   if (typeof window === "undefined") return () => {};
   if (installed) return () => {};
   installed = true;
+
+  resetOnceIfDeployChanged();
 
   const target = window;
   const onError = (event: ErrorEvent) => {
@@ -67,6 +69,22 @@ function previousDeployId(): string | null {
     return null;
   }
   return null;
+}
+
+function resetOnceIfDeployChanged(): void {
+  try {
+    if (!sessionStorage.getItem(ONCE_KEY)) return;
+    const current = readDeployId();
+    if (!current) return;
+    const transition = readDeployTransition();
+    if (!transition || !transition.next) return;
+    const storedNext = transition.next.trim();
+    if (storedNext !== "" && current !== storedNext) {
+      sessionStorage.removeItem(ONCE_KEY);
+    }
+  } catch {
+    return;
+  }
 }
 
 function reloadOnce(error: unknown): void {
