@@ -146,12 +146,14 @@ test("install is a no-op when window is missing", async () => {
 test("a non-bubbling module error with an HTML response reloads only once", async () => {
   await withFakeGlobals(async (env) => {
     const { installModuleScriptHtml } = await import("../dist/install.js");
-    const uninstall = installModuleScriptHtml();
+    const errors: unknown[] = [];
+    const uninstall = installModuleScriptHtml({ onBeforeReload: (error) => errors.push(error) });
     try {
       const script = new FakeScript();
       env.resources.push({ initiatorType: "script", contentType: "text/html" });
       env.dispatchResourceError(script);
       env.dispatchResourceError(script);
+      assert.deepEqual(errors, [{ target: script }]);
       assert.equal(env.reloads, 1);
       assert.equal(env.sessionStorage.getItem("module-script-html:once"), "1");
     } finally {
