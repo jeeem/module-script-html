@@ -10,6 +10,10 @@ See the [browser module MIME error reference](docs/error-reference.md) for diagn
 
 See [CDN and server caching](docs/cdn-and-server-caching.md) for why servers return `text/html` for stale module scripts after a deploy and how to set caching headers.
 
+See [cross-origin modules and import maps](docs/cross-origin-and-import-maps.md) for CDN response headers and a reload filter for third-party scripts.
+
+See [Service Worker and Workbox stale module recovery](docs/service-worker.md) for denylisting module requests from the navigation fallback and pairing recovery with a service-worker update.
+
 ## Install
 
 ```ts
