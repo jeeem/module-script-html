@@ -48,13 +48,15 @@
     "prepare": "tsc",
     "prepublishOnly": "npm test",
     "test": "tsc && node --test test/*.test.ts",
-    "smoke:pack": "node scripts/smoke-pack.mjs"
+    "smoke:pack": "node scripts/smoke-pack.mjs",
+    "test:e2e": "npm run build && node --test e2e/*.test.mjs"
   },
   "publishConfig": {
     "access": "public"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
+    "playwright": "^1.66.1",
     "typescript": "^5.7.2"
   }
 }

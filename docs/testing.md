@@ -127,6 +127,16 @@ Remember to clear `sessionStorage` and remove any `<meta name="deploy-id">` elem
 
 ## Playwright E2E testing
 
+To run the repository's real Chromium fixture locally:
+
+```bash
+npm ci
+npx playwright install chromium --only-shell
+npm run test:e2e
+```
+
+The fixture builds the package and serves it on loopback. It checks both a stale module that becomes valid after one reload and one that keeps returning HTML. Use Playwright's bundled Chromium: the native script error has no message, so recovery depends on the browser exposing `PerformanceResourceTiming.contentType`. No browser is required for the regular `npm test` suite.
+
 Use `page.route()` to serve `200 OK` with `Content-Type: text/html` for a stale module script URL, and track page loads to confirm the tab reloads **once** and stops instead of looping when the error repeats.
 
 ```ts
