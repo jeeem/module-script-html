@@ -81,6 +81,18 @@ Either ID can be `null` if it was unknown. The helper returns `null` if the reco
 
 Pass the same `storageKey` to read a custom prefix: `readDeployTransition("my-app")`. When omitted, blank or whitespace-only values fall back to `module-script-html`.
 
+## Manual retry / test cleanup
+
+`resetReloadGuard(storageKey?)` clears the once-per-session reload guard, so a manual retry (or test cleanup) can allow one more recovery reload. Pass the same `storageKey` you configured, if any:
+
+```ts
+import { resetReloadGuard } from "module-script-html";
+
+resetReloadGuard();
+// or, with a custom key:
+resetReloadGuard("my-app");
+```
+
 ## First session
 
 1. At the repo root, run `npm install`.
