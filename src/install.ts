@@ -17,16 +17,27 @@ export interface InstallOptions {
 let installed = false;
 
 function isHtmlModuleFailure(target: EventTarget | null): boolean {
-  if (typeof window.HTMLScriptElement === "undefined" || !(target instanceof window.HTMLScriptElement)) {
+  let url: string;
+  let initiator: "script" | "link";
+  if (typeof window.HTMLScriptElement !== "undefined" && target instanceof window.HTMLScriptElement) {
+    if (target.type.toLowerCase() !== "module" || !target.src) return false;
+    url = target.src;
+    initiator = "script";
+  } else if (typeof window.HTMLLinkElement !== "undefined" && target instanceof window.HTMLLinkElement) {
+    // Bundlers such as Vite emit <link rel="modulepreload"> for entry and shared chunks.
+    // A stale preload served as text/html fires a non-bubbling error on the link.
+    if (target.rel.toLowerCase() !== "modulepreload" || !target.href) return false;
+    url = target.href;
+    initiator = "link";
+  } else {
     return false;
   }
-  if (target.type.toLowerCase() !== "module" || !target.src) return false;
 
-  // A script element can emit a plain Event with no MIME diagnostic.
+  // A script or preload link can emit a plain Event with no MIME diagnostic.
   // Don't infer HTML from a generic load failure or an older request.
-  const entries = window.performance?.getEntriesByName?.(target.src, "resource");
+  const entries = window.performance?.getEntriesByName?.(url, "resource");
   const latest = entries?.[entries.length - 1];
-  if (!latest || !("initiatorType" in latest) || latest.initiatorType !== "script") return false;
+  if (!latest || !("initiatorType" in latest) || latest.initiatorType !== initiator) return false;
   if (!("contentType" in latest) || typeof latest.contentType !== "string") return false;
   return latest.contentType.split(";", 1)[0].trim().toLowerCase() === "text/html";
 }
