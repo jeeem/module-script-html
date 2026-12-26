@@ -26,6 +26,8 @@ See [framework recipes](docs/framework-recipes.md) for plain ESM, Vite, Webpack,
 
 See the [testing guide](docs/testing.md) for unit-testing `installModuleScriptHtml()` and simulating stale module scripts in Playwright.
 
+See [observability](docs/observability.md) for logging reload recovery with `onBeforeReload` and `readDeployTransition()`.
+
 ## Where it runs
 
 The code lives in the frontend bundle only. It is not a backend. There is no account and no database.
