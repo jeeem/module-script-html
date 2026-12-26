@@ -14,6 +14,8 @@ See [cross-origin modules and import maps](docs/cross-origin-and-import-maps.md)
 
 See [Service Worker and Workbox stale module recovery](docs/service-worker.md) for denylisting module requests from the navigation fallback and pairing recovery with a service-worker update.
 
+See [troubleshooting](docs/troubleshooting.md) for the one-reload guard, resource-error detection limits, unavailable `sessionStorage`, and real server MIME misconfiguration.
+
 ## Install
 
 ```ts
