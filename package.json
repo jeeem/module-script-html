@@ -1,6 +1,6 @@
 {
   "name": "module-script-html",
-  "version": "0.0.7",
+  "version": "0.0.8",
   "description": "Reload a browser tab once when a module script is served as HTML after a deploy.",
   "type": "module",
   "license": "MIT",
