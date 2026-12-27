@@ -16,6 +16,9 @@ Prefer an unassigned issue so work does not overlap. You do not need to wait for
 
 ## Local setup
 
+Use Node.js 22.18 or a later LTS release for the commands below. The
+[CI workflow](.github/workflows/ci.yml) uses `tsx` for tests on Node.js 20.
+
 ```bash
 npm install
 npm test
