@@ -35,3 +35,12 @@ export function readDeployTransition(storageKey?: string): DeployTransition | nu
     return null;
   }
 }
+
+export function resetReloadGuard(storageKey?: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    sessionStorage.removeItem(`${normalizeStorageKey(storageKey)}:once`);
+  } catch {
+    // Storage may be unavailable (privacy mode, disabled cookies).
+  }
+}
