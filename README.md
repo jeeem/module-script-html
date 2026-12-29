@@ -1,8 +1,8 @@
 # module-script-html
 
-After a deploy, a browser tab can reload once if the browser rejects a module script served as HTML, plain text or another unexpected MIME type.
+Reloads a browser tab once when a module script is served as HTML, plain text, or another unexpected MIME type after a deploy.
 
-People already search for this: `Failed to load module script: Expected a JavaScript-or-Wasm module script but the server responded with a MIME type of "text/html"`.
+This is the error it recovers from: `Failed to load module script: Expected a JavaScript-or-Wasm module script but the server responded with a MIME type of "text/html"`.
 
 Firefox reports `Loading module from ... was blocked because of a disallowed MIME type ("text/html")`. Safari reports `'text/html' is not a valid JavaScript MIME type`.
 
@@ -18,15 +18,7 @@ npm install module-script-html
 import "module-script-html/install"
 ```
 
-## Start
-
-```bash
-cd demo
-npm install
-npm run dev
-```
-
-Click "Simulate MIME error". The page reloads once.
+Put that import at the top of your app's client entry file. That is all the setup needed.
 
 ## Docs
 
@@ -46,10 +38,6 @@ For dynamic import and chunk fetch failures after a deploy, see [chunk-reload](h
 
 ## Contributing
 
-Issues and pull requests are welcome at https://github.com/jeeem/module-script-html.
-
-Pick an open good first issue: https://github.com/jeeem/module-script-html/issues
-
-Keep the README short. Put options, behavior, and reference material in `docs/`. See [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md).
+Issues and pull requests: https://github.com/jeeem/module-script-html. See [CONTRIBUTING.md](https://github.com/jeeem/module-script-html/blob/main/CONTRIBUTING.md) and [AGENTS.md](https://github.com/jeeem/module-script-html/blob/main/AGENTS.md).
 
 If you find this package useful, please star the repo on GitHub.
