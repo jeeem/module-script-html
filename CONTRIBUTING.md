@@ -32,6 +32,7 @@ Run that full local check before you open a PR.
 3. Do not add telemetry.
 4. Keep changes small and focused.
 5. A pull request should say what changed and how it was tested.
+6. Keep `README.md` short: what the package does, the main searchable error, the quickest install and start, and links into `docs/`. Put options, behavior, and reference material in topic-specific files under `docs/`. Prefer updating an existing docs file over duplicating the same material.
 
 Coding agents follow the same rules. See [AGENTS.md](AGENTS.md).
 

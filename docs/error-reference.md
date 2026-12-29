@@ -23,4 +23,8 @@ An external `<script type="module">` can emit a resource error without a diagnos
 
 If the entry identifies a script request and its `PerformanceResourceTiming.contentType` reports `text/html` (case and parameters are ignored), the installer can recover without a message. If the browser does not expose a matching entry or its content type, or the type is not HTML, the fallback does not infer a MIME rejection. It makes no additional network request.
 
-A recognized error can trigger recovery only when the installer's once-per-deploy reload guard permits it.
+## `modulepreload` link errors
+
+A `<link rel="modulepreload">` can fail the same way when a preloaded module is served as HTML. If the link emits an error without a message, the listener checks the latest Resource Timing entry for the link's `href` and reloads only if that entry reports `text/html`. The entry's `initiatorType` is not required to be `link`, because Chromium reports modulepreload requests as `other` or `script`. Other links, such as `rel="stylesheet"` or `rel="preload"`, are ignored.
+
+A recognized error can trigger recovery only when the installer's once-per-deploy reload guard permits it. See [options and behavior](options.md) for the guard and install options.

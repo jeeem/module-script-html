@@ -142,4 +142,4 @@ Pass the same `storageKey` to both `installModuleScriptHtml()` and `readDeployTr
 - Duplicate installs return a no-op uninstall function and do not attach a second listener.
 - The listener reloads once per deploy when it recognizes a browser module-script MIME diagnostic or a module-script resource error reported as `text/html`.
 
-For the exact browser diagnostics and fallback behavior, see [error-reference.md](./error-reference.md).
+For the exact browser diagnostics and fallback behavior, see [error-reference.md](./error-reference.md). For every install option and the once-per-deploy guard, see [options.md](./options.md).

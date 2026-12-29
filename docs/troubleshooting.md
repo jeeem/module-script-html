@@ -24,7 +24,9 @@ This fallback stays inactive when:
 - the script is cross-origin and the response does not expose its content type to the page. Check the actual timing entry first. `Timing-Allow-Origin` exposes more timing detail, and a CORS-approved response can expose `contentType` without it, but neither header grants access by itself. See [cross-origin modules and import maps](cross-origin-and-import-maps.md);
 - the failure is a generic network or CORS error, or the response is not HTML. A generic module failure alone is not treated as a MIME rejection.
 
-Errors that do carry a recognized browser MIME diagnostic, such as the Chrome, Firefox, and Safari messages in the [error reference](error-reference.md), do not need this fallback.
+A `<link rel="modulepreload">` can need the same Resource Timing fallback; see the [error reference](error-reference.md).
+
+Errors that do carry a recognized browser MIME diagnostic, such as the Chrome, Firefox, and Safari messages in the [error reference](error-reference.md), do not need this fallback. For install options that change recovery, see [options and behavior](options.md).
 
 ## `sessionStorage` is unavailable or throws
 

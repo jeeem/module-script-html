@@ -21,5 +21,6 @@ npm test
 - Do not add a backend.
 - Do not add telemetry.
 - Keep changes small.
+- Keep `README.md` short. Put options, behavior, and reference material in `docs/`. Reuse existing docs files when you can.
 - Open a focused pull request that says what changed and how it was tested.
 - Issues and pull requests: https://github.com/jeeem/module-script-html
