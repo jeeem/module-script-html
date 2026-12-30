@@ -3,6 +3,7 @@ import { test } from "node:test";
 
 const CHROME_WASM =
   'Failed to load module script: Expected a JavaScript-or-Wasm module script but the server responded with a MIME type of "text/html".';
+const FAILED_URL_KEY = "module-script-html:failed-url";
 
 type Listener = (event: { error?: unknown; message?: string; reason?: unknown; target?: unknown }) => void;
 
@@ -87,9 +88,9 @@ function createFakeWindow() {
         if (capturing.has(listener)) listener({ target });
       }
     },
-    dispatchError(error: Error) {
+    dispatchError(error: Error, target?: FakeScript) {
       for (const listener of listeners.error) {
-        listener({ error, message: error.message });
+        listener({ error, message: error.message, target });
       }
     },
     dispatchRejection(reason: unknown) {
@@ -153,19 +154,86 @@ test("a non-bubbling module error with an HTML response reloads only once", asyn
   await withFakeGlobals(async (env) => {
     const { installModuleScriptHtml } = await import("../dist/install.js");
     const errors: unknown[] = [];
-    const uninstall = installModuleScriptHtml({ onBeforeReload: (error) => errors.push(error) });
+    const urlsBeforeReload: (string | null)[] = [];
+    const uninstall = installModuleScriptHtml({
+      onBeforeReload(error) {
+        errors.push(error);
+        urlsBeforeReload.push(env.sessionStorage.getItem(FAILED_URL_KEY));
+      },
+    });
     try {
       const script = new FakeScript();
       env.resources.push({ initiatorType: "script", contentType: "text/html" });
       env.dispatchResourceError(script);
       env.dispatchResourceError(script);
       assert.deepEqual(errors, [{ target: script }]);
+      assert.deepEqual(urlsBeforeReload, [script.src]);
       assert.equal(env.reloads, 1);
       assert.equal(env.sessionStorage.getItem("module-script-html:once"), "1");
     } finally {
       uninstall();
     }
     assert.equal(env.errorListeners, 0);
+  });
+});
+
+test("a matching diagnostic stores a module target URL under the configured prefix", async () => {
+  await withFakeGlobals(async (env) => {
+    const { installModuleScriptHtml } = await import("module-script-html");
+    const uninstall = installModuleScriptHtml({ storageKey: "  my-app  " });
+    try {
+      const script = new FakeScript();
+      const later = new FakeScript();
+      later.src = "https://example.com/another.js";
+      env.dispatchError(new Error(CHROME_WASM), script);
+      env.dispatchError(new Error(CHROME_WASM), later);
+      assert.equal(env.sessionStorage.getItem("my-app:failed-url"), script.src);
+      assert.equal(env.sessionStorage.getItem(FAILED_URL_KEY), null);
+      assert.equal(env.reloads, 1);
+    } finally {
+      uninstall();
+    }
+  });
+});
+
+test("a recovery with no module target removes an earlier URL", async () => {
+  await withFakeGlobals(async (env) => {
+    env.sessionStorage.setItem(FAILED_URL_KEY, "https://example.com/old.js");
+    const { installModuleScriptHtml } = await import("module-script-html");
+    const uninstall = installModuleScriptHtml();
+    try {
+      env.dispatchRejection(new Error(CHROME_WASM));
+      assert.equal(env.sessionStorage.getItem(FAILED_URL_KEY), null);
+      assert.equal(env.reloads, 1);
+    } finally {
+      uninstall();
+    }
+  });
+});
+
+test("a failure to store the URL still allows one recovery reload", async () => {
+  await withFakeGlobals(async (env) => {
+    const setItem = env.sessionStorage.setItem;
+    let urlWrites = 0;
+    env.sessionStorage.setItem = (key, value) => {
+      if (key === FAILED_URL_KEY) {
+        urlWrites++;
+        throw new Error("out of storage");
+      }
+      setItem(key, value);
+    };
+    const { installModuleScriptHtml } = await import("module-script-html");
+    const uninstall = installModuleScriptHtml();
+    try {
+      const script = new FakeScript();
+      env.dispatchError(new Error(CHROME_WASM), script);
+      env.dispatchError(new Error(CHROME_WASM), script);
+      assert.equal(urlWrites, 1);
+      assert.equal(env.sessionStorage.getItem("module-script-html:once"), "1");
+      assert.equal(env.reloads, 1);
+    } finally {
+      uninstall();
+    }
   });
 });
 
@@ -178,6 +246,7 @@ test("module resource errors compare the media type without case or parameters",
       env.resources.push({ initiatorType: "script", contentType: "text/htmlx; charset=utf-8" });
       env.dispatchResourceError(script);
       assert.equal(env.reloads, 0);
+      assert.equal(env.sessionStorage.getItem(FAILED_URL_KEY), null);
       env.resources.push({ initiatorType: "script", contentType: "TEXT/HTML ; charset=utf-8" });
       env.dispatchResourceError(script);
       assert.equal(env.reloads, 1);
@@ -566,12 +635,14 @@ test("a modulepreload link error with an HTML response reloads only once", async
     const uninstall = installModuleScriptHtml({ onBeforeReload: (error) => errors.push(error) });
     try {
       const link = new FakeLink();
+      env.sessionStorage.setItem(FAILED_URL_KEY, "https://example.com/old-script.js");
       env.resources.push({ initiatorType: "link", contentType: "TEXT/HTML; charset=utf-8" });
       env.dispatchResourceError(link);
       env.dispatchResourceError(link);
       assert.deepEqual(errors, [{ target: link }]);
       assert.equal(env.reloads, 1);
       assert.equal(env.sessionStorage.getItem("module-script-html:once"), "1");
+      assert.equal(env.sessionStorage.getItem(FAILED_URL_KEY), null);
 
       // The once guard also holds across a fresh install in the same session.
       uninstall();

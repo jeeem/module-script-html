@@ -21,6 +21,8 @@ Default `sessionStorage` key: `module-script-html:once` (set to `1` before the r
 
 Before reload, the installer reads an optional `<meta name="deploy-id" content="...">` tag (falling back to `window.__MODULE_SCRIPT_HTML_DEPLOY_ID`) and stores `{"previous": string | null, "next": string | null}` in `sessionStorage` under `module-script-html:deploy` (or `${storageKey}:deploy` when a custom prefix is set).
 
+Before reload, the installer saves the failing module `<script>` element's absolute URL in `sessionStorage` under `module-script-html:failed-url` (or `${storageKey}:failed-url`). A recovery without a module script target, such as a modulepreload link failure, clears the previous URL. If the URL record cannot be stored, the guarded reload still proceeds.
+
 If `module-script-html:once` is already set, it does not reload again.
 
 On install, the once guard is cleared when the current deploy ID is a non-empty string that differs from the stored `next` deploy ID, so a tab kept open across `v1` -> `v2` -> `v3` deploys can recover once per deploy. An equal, missing, or corrupt deploy ID keeps the guard, so a broken deploy never reloads twice.

@@ -63,8 +63,14 @@ for (const persistent of [false, true]) {
       outcome: document.documentElement.dataset.result,
       navigation: performance.getEntriesByType("navigation")[0].type,
       once: sessionStorage.getItem("module-script-html:once"),
+      url: sessionStorage.getItem("module-script-html:failed-url"),
     }));
-    assert.deepEqual(result, { outcome: persistent ? "failed" : "executed", navigation: "reload", once: "1" });
+    assert.deepEqual(result, {
+      outcome: persistent ? "failed" : "executed",
+      navigation: "reload",
+      once: "1",
+      url: new URL("/assets/app.js", page.url()).href,
+    });
     assert.equal(documents, 2);
     assert.deepEqual(assetTypes, ["text/html", persistent ? "text/html" : "text/javascript"]);
   });
