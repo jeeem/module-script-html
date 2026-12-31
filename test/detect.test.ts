@@ -9,6 +9,11 @@ const CHROME_JS =
 const FIREFOX =
   'Loading module from “https://example.com/app.js” was blocked because of a disallowed MIME type (“text/html”).';
 const SAFARI = "'text/html' is not a valid JavaScript MIME type.";
+const WASM_WORDING =
+  'Failed to load module script: Expected a JavaScript or WebAssembly module script but the server responded with a MIME type of "text/html".';
+const WASM_ONLY =
+  'Failed to load module script: Expected a WebAssembly module script but the server responded with a MIME type of "text/html".';
+const SAFARI_WASM = "'text/html' is not a valid WebAssembly MIME type.";
 
 test("Chrome JavaScript-or-Wasm MIME sentence matches", () => {
   assert.equal(isModuleScriptHtml(new Error(CHROME_WASM)), true);
@@ -33,6 +38,20 @@ test("Firefox disallowed MIME sentence matches with a URL", () => {
 test("Safari invalid JavaScript MIME sentence matches", () => {
   assert.equal(isModuleScriptHtml(new Error(SAFARI)), true);
   assert.equal(isModuleScriptHtml(SAFARI), true);
+});
+
+test("WebAssembly wording variants match when served as text/html", () => {
+  for (const diagnostic of [WASM_WORDING, WASM_ONLY, SAFARI_WASM]) {
+    assert.equal(isModuleScriptHtml(new Error(diagnostic)), true, diagnostic);
+    assert.equal(isModuleScriptHtml(diagnostic), true, diagnostic);
+  }
+});
+
+test("WebAssembly wording does not match a valid Wasm MIME type", () => {
+  for (const diagnostic of [WASM_WORDING, WASM_ONLY, SAFARI_WASM]) {
+    const message = diagnostic.replace("text/html", "application/wasm");
+    assert.equal(isModuleScriptHtml(message), false, message);
+  }
 });
 
 test("rejected module MIME types are not limited to HTML", () => {

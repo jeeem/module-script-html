@@ -3,6 +3,7 @@ export const MODULE_SCRIPT_HTML_MARKERS = [
   "Failed to load module script",
   "was blocked because of a disallowed MIME type",
   "is not a valid JavaScript MIME type",
+  "is not a valid WebAssembly MIME type",
 ] as const;
 
 function readMessage(error: unknown): string {
@@ -21,9 +22,9 @@ function matchesMessage(error: unknown): boolean {
 
   // For other types, match the reported MIME value, not a URL or unrelated label.
   const reported =
-    /Failed to load module script: Expected a JavaScript(?:-or-Wasm)? module script but the server responded with a MIME type of ["']([^"']*)["']/.exec(message)?.[1] ??
+    /Failed to load module script: Expected a (?:JavaScript(?:-or-Wasm| or WebAssembly)?|WebAssembly) module script but the server responded with a MIME type of ["']([^"']*)["']/.exec(message)?.[1] ??
     /Loading module from .+ was blocked because of a disallowed MIME type \(["“']([^"”']*)["”']\)/.exec(message)?.[1] ??
-    /['"]([^'"]*)['"] is not a valid JavaScript MIME type/.exec(message)?.[1];
+    /['"]([^'"]*)['"] is not a valid (?:JavaScript|WebAssembly) MIME type/.exec(message)?.[1];
   if (reported === undefined) return false;
   if (reported === "") return true;
 
